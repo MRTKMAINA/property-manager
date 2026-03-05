@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Blessed Property Manager</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✝</text></svg>"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.7.0/jspdf.plugin.autotable.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet"/>
+<style>
+/* ════════════════════════════════════
+   ROOT VARIABLES
+════════════════════════════════════ */
+:root {
+  --cream:      #fdf8f0;
+  --warm:       #fffcf5;
+  --gold:       #c8942a;
+  --gold-lt:    #f0c96e;
+  --gold-pale:  #fef5dc;
+  --navy:       #1b3a5c;
+  --navy-lt:    #264d7a;
+  --navy-pale:  #e8f0f8;
+  --teal:       #1a6b6b;
+  --teal-lt:    #2a9494;
+  --teal-pale:  #e0f4f4;
+  --green:      #2d7a52;
+  --green-pale: #e6f5ee;
+  --red:        #b93232;
+  --red-pale:   #fdeaea;
+  --amber:      #d97706;
+  --amber-pale: #fef3c7;
+  --gray:       #6b7280;
+  --border:     #e4d5b7;
+  --r:          14px;
+  --shadow:     0 2px 14px rgba(27,58,92,.11);
+  --shadow-lg:  0 6px 32px rgba(27,58,92,.16);
+
+  /* active property theme – overridden per property */
+  --prop-primary:   var(--navy);
+  --prop-accent:    var(--gold);
+  --prop-accent-lt: var(--gold-lt);
+  --prop-pale:      var(--gold-pale);
+}
+
+/* Blue Ribbon theme */
+.theme-blueribb {
+  --prop-primary:   #1b3a5c;
+  --prop-accent:    #c8942a;
+  --prop-accent-lt: #f0c96e;
+  --prop-pale:      #fef5dc;
+  --prop-badge-bg:  #fff8e6;
+}
+
+/* Zawadi theme */
+.theme-zawadi {
+  --prop-primary:   #1a6b6b;
+  --prop-accent:    #2a9494;
+  --prop-accent-lt: #7dd4d4;
+  --prop-pale:      #e0f4f4;
+  --prop-badge-bg:  #e0f4f4;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Nunito', sans-serif;
+  background: var(--cream);
+  color: #1a1a1a;
+  min-height: 100vh;
+  font-size: 16px;
+}
+
+/* ════════════════════════════════════
+   SCREENS (Login / Property Picker / App)
+════════════════════════════════════ */
+.screen { display: none; }
+.screen.active { display: block; }
+
+/* ── LOGIN ── */
+#screen-login {
+  min-height: 100vh;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(145deg, #0a1e35 0%, #1b3a5c 55%, #0e4040 100%);
+  padding: 20px;
+}
+#screen-login.active { display: flex; }
+
+.login-box {
+  background: var(--warm);
+  border-radius: 22px;
+  padding: 44px 38px;
+  width: 100%; max-width: 420px;
+  box-shadow: 0 24px 64px rgba(0,0,0,.4);
+  text-align: center;
+  animation: fadeUp .4s ease;
+}
+@keyframes fadeUp { from { opacity:0; transform:translateY(24px); } to { opacity:1; transform:translateY(0); } }
+
+.login-cross { font-size: 2.8rem; color: var(--gold); }
+.login-title { font-family: 'Cormorant Garamond', serif; font-size: 1.85rem; font-weight: 700; color: var(--navy); margin: 6px 0 2px; }
+.login-verse { font-size: .8rem; color: var(--gray); font-style: italic; margin-bottom: 28px; line-height: 1.5; }
+.login-err { background: var(--red-pale); color: var(--red); border-radius: 9px; padding: 10px 14px; font-size: .84rem; margin-bottom: 14px; display: none; }
+.form-group { text-align: left; margin-bottom: 14px; }
+label { display: block; font-size: .83rem; font-weight: 700; color: var(--navy); margin-bottom: 5px; }
+input[type=email], input[type=password], input[type=text], input[type=number], input[type=date], input[type=month], select, textarea {
+  width: 100%; padding: 12px 14px; border-radius: 10px;
+  border: 1.5px solid var(--border);
+  font-family: 'Nunito', sans-serif; font-size: .93rem;
+  background: var(--cream); color: #1a1a1a;
+  transition: border-color .15s;
+}
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--prop-accent, var(--gold)); }
+textarea { resize: vertical; min-height: 75px; }
+.remember-row { display:flex; align-items:center; gap:8px; margin-bottom:18px; font-size:.84rem; color:var(--gray); cursor:pointer; }
+.remember-row input { width:auto; }
+
+/* ── PROPERTY PICKER ── */
+#screen-picker {
+  min-height: 100vh;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(145deg, #0a1e35 0%, #1b3a5c 55%, #0e4040 100%);
+  padding: 24px;
+}
+#screen-picker.active { display: flex; }
+
+.picker-header { text-align: center; margin-bottom: 36px; animation: fadeUp .35s ease; }
+.picker-cross { font-size: 2.2rem; color: var(--gold-lt); }
+.picker-title { font-family: 'Cormorant Garamond', serif; font-size: 1.7rem; color: #fff; font-weight: 700; margin-top: 6px; }
+.picker-sub { color: rgba(255,255,255,.6); font-size: .85rem; margin-top: 4px; }
+.picker-user { color: var(--gold-lt); font-weight: 700; }
+.picker-verse { color: rgba(240,201,110,.7); font-size: .75rem; font-style: italic; margin-top: 10px; line-height: 1.5; max-width: 360px; }
+
+.picker-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+  width: 100%;
+  max-width: 680px;
+  animation: fadeUp .4s ease .1s both;
+}
+
+.picker-card {
+  background: var(--warm);
+  border-radius: 20px;
+  padding: 28px 26px;
+  cursor: pointer;
+  transition: transform .2s, box-shadow .2s;
+  box-shadow: 0 8px 32px rgba(0,0,0,.25);
+  position: relative; overflow: hidden;
+  border: 3px solid transparent;
+}
+.picker-card:hover { transform: translateY(-5px); box-shadow: 0 16px 48px rgba(0,0,0,.35); }
+.picker-card.theme-blueribb { border-color: var(--gold); }
+.picker-card.theme-zawadi   { border-color: var(--teal-lt); }
+
+.picker-card-icon {
+  font-size: 2.5rem; margin-bottom: 10px; display: block;
+  width: 60px; height: 60px; border-radius: 16px;
+  display: flex; align-items: center; justify-content: center;
+  margin-bottom: 14px;
+}
+.picker-card.theme-blueribb .picker-card-icon { background: var(--gold-pale); }
+.picker-card.theme-zawadi   .picker-card-icon { background: var(--teal-pale); }
+
+.picker-card-name { font-family: 'Cormorant Garamond', serif; font-size: 1.35rem; font-weight: 700; margin-bottom: 4px; }
+.picker-card.theme-blueribb .picker-card-name { color: var(--navy); }
+.picker-card.theme-zawadi   .picker-card-name { color: var(--teal); }
+
+.picker-card-loc { font-size: .8rem; color: var(--gray); margin-bottom: 16px; }
+
+.picker-card-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pcs { background: var(--cream); border-radius: 9px; padding: 8px 10px; }
+.pcs-label { font-size: .65rem; color: var(--gray); text-transform: uppercase; letter-spacing: .04em; }
+.pcs-val { font-size: 1rem; font-weight: 800; margin-top: 2px; }
+.picker-card.theme-blueribb .pcs-val { color: var(--navy); }
+.picker-card.theme-zawadi   .pcs-val { color: var(--teal); }
+
+.picker-enter-btn {
+  width: 100%; margin-top: 18px; padding: 13px;
+  border-radius: 12px; border: none;
+  font-family: 'Nunito', sans-serif; font-size: 1rem; font-weight: 800;
+  cursor: pointer; transition: all .18s;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.picker-card.theme-blueribb .picker-enter-btn { background: var(--navy); color: #fff; }
+.picker-card.theme-blueribb .picker-enter-btn:hover { background: var(--navy-lt); }
+.picker-card.theme-zawadi   .picker-enter-btn { background: var(--teal); color: #fff; }
+.picker-card.theme-zawadi   .picker-enter-btn:hover { background: var(--teal-lt); }
+
+.picker-add-btn {
+  margin-top: 22px; color: rgba(255,255,255,.5); font-size: .85rem;
+  background: none; border: 2px dashed rgba(255,255,255,.25);
+  border-radius: 14px; padding: 14px 28px; cursor: pointer;
+  font-family: 'Nunito', sans-serif; font-weight: 700; transition: all .18s;
+  animation: fadeUp .4s ease .2s both;
+}
+.picker-add-btn:hover { border-color: var(--gold-lt); color: var(--gold-lt); }
+
+.picker-footer { margin-top: 28px; display: flex; gap: 14px; animation: fadeUp .4s ease .25s both; }
+.picker-footer button { background: none; border: none; color: rgba(255,255,255,.45); font-size: .8rem; font-family:'Nunito',sans-serif; cursor: pointer; text-decoration: underline; }
+.picker-footer button:hover { color: var(--gold-lt); }
+
+/* ════════════════════════════════════
+   APP SHELL
+════════════════════════════════════ */
+#screen-app { display: none; }
+#screen-app.active { display: block; }
+
+/* ── SIDEBAR ── */
+#sidebar {
+  position: fixed; top: 0; left: 0; height: 100vh; width: 252px;
+  display: flex; flex-direction: column;
+  z-index: 200; overflow-y: auto;
+  transition: transform .3s ease, background .4s;
+  background: var(--prop-primary);
+}
+.sb-top-strip {
+  height: 4px;
+  background: var(--prop-accent);
+}
+.sb-header {
+  padding: 20px 18px 14px;
+  background: rgba(0,0,0,.2);
+  text-align: center;
+  border-bottom: 1px solid rgba(255,255,255,.1);
+}
+.sb-cross { font-size: 1.6rem; color: var(--prop-accent-lt); }
+.sb-prop-name { font-family: 'Cormorant Garamond', serif; color: #fff; font-size: 1.05rem; font-weight: 700; line-height: 1.3; margin-top: 3px; }
+.sb-user { color: var(--prop-accent-lt); font-size: .7rem; margin-top: 3px; opacity: .85; }
+
+/* Scripture */
+.scripture-wrap {
+  margin: 9px 12px;
+  background: rgba(255,255,255,.07);
+  border-left: 3px solid var(--prop-accent-lt);
+  border-radius: 8px; padding: 8px 11px;
+  color: var(--prop-accent-lt);
+  font-size: .7rem; font-style: italic; line-height: 1.55;
+  transition: opacity .5s; min-height: 48px;
+}
+
+/* Switch property button */
+.switch-prop-btn {
+  margin: 6px 12px 4px;
+  padding: 10px 12px;
+  background: rgba(255,255,255,.1);
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 10px;
+  color: #fff; font-family: 'Nunito', sans-serif;
+  font-size: .83rem; font-weight: 700;
+  cursor: pointer; transition: all .18s;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: calc(100% - 24px);
+}
+.switch-prop-btn:hover { background: rgba(255,255,255,.18); }
+.switch-prop-btn .switch-icon { font-size: .9rem; }
+
+nav { flex: 1; padding: 6px 0; }
+.nav-item {
+  display: flex; align-items: center; gap: 11px;
+  padding: 13px 18px; cursor: pointer;
+  color: rgba(255,255,255,.72); font-size: .93rem; font-weight: 600;
+  border-left: 3px solid transparent;
+  transition: all .18s; user-select: none;
+}
+.nav-item:hover { background: rgba(255,255,255,.07); color: #fff; }
+.nav-item.active { background: rgba(255,255,255,.12); color: #fff; border-left-color: var(--prop-accent-lt); }
+.nav-icon { font-size: 1.1rem; width: 22px; text-align: center; }
+.nav-badge { margin-left: auto; background: var(--red); color: #fff; font-size: .65rem; padding: 2px 7px; border-radius: 12px; font-weight: 700; }
+
+.sb-footer { padding: 12px 14px; border-top: 1px solid rgba(255,255,255,.1); }
+.sb-footer-btns { display: flex; flex-direction: column; gap: 7px; }
+.sb-btn {
+  width: 100%; padding: 9px; border-radius: 9px;
+  font-family: 'Nunito', sans-serif; font-size: .82rem; font-weight: 700;
+  cursor: pointer; transition: all .18s; border: none;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+}
+.sb-btn-export { background: rgba(255,255,255,.1); color: rgba(255,255,255,.8); border: 1px solid rgba(255,255,255,.2); }
+.sb-btn-export:hover { background: rgba(255,255,255,.2); }
+.sb-btn-logout { background: rgba(185,50,50,.25); color: #ffaaaa; border: 1px solid rgba(185,50,50,.4); }
+.sb-btn-logout:hover { background: rgba(185,50,50,.45); }
+.sb-copyright { color: rgba(255,255,255,.25); font-size: .65rem; text-align: center; margin-top: 8px; }
+
+/* ── TOPBAR ── */
+#main { margin-left: 252px; min-height: 100vh; }
+.topbar {
+  position: sticky; top: 0; z-index: 100;
+  background: var(--warm);
+  border-bottom: 1px solid var(--border);
+  padding: 13px 28px;
+  display: flex; justify-content: space-between; align-items: center;
+  box-shadow: 0 1px 8px rgba(0,0,0,.07);
+}
+.topbar-left { display: flex; align-items: center; gap: 12px; }
+.topbar-prop-dot {
+  width: 10px; height: 10px; border-radius: 50%;
+  background: var(--prop-accent); flex-shrink: 0;
+}
+.topbar-title { font-family: 'Cormorant Garamond', serif; font-size: 1.4rem; font-weight: 700; color: var(--prop-primary); }
+.topbar-right { display: flex; gap: 10px; align-items: center; }
+#hamburger { display: none; cursor: pointer; font-size: 1.5rem; color: var(--prop-primary); }
+
+/* ── PAGES ── */
+.page { display: none; padding: 26px 28px; }
+.page.active { display: block; }
+
+/* ── BUTTONS ── */
+.btn {
+  padding: 11px 22px; border-radius: 11px; border: none;
+  font-family: 'Nunito', sans-serif; font-size: .93rem; font-weight: 800;
+  cursor: pointer; transition: all .18s;
+  display: inline-flex; align-items: center; gap: 7px;
+}
+.btn-primary { background: var(--prop-primary); color: #fff; }
+.btn-primary:hover { opacity: .88; }
+.btn-accent  { background: var(--prop-accent); color: #fff; }
+.btn-accent:hover { opacity: .88; }
+.btn-outline { background: transparent; border: 2px solid var(--border); color: var(--prop-primary); }
+.btn-outline:hover { border-color: var(--prop-accent); color: var(--prop-accent); }
+.btn-red    { background: var(--red); color: #fff; }
+.btn-red:hover { background: #8a1f1f; }
+.btn-sm  { padding: 7px 13px; font-size: .8rem; border-radius: 8px; }
+.btn-xs  { padding: 5px 9px;  font-size: .72rem; border-radius: 7px; }
+
+/* ── CARDS ── */
+.cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(188px,1fr)); gap: 15px; margin-bottom: 26px; }
+.card {
+  background: var(--warm); border-radius: var(--r);
+  padding: 20px 16px; box-shadow: var(--shadow);
+  border: 1px solid var(--border);
+  border-top: 4px solid transparent;
+  transition: transform .18s, box-shadow .18s;
+}
+.card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+.card-icon  { font-size: 1.7rem; margin-bottom: 8px; display: block; }
+.card-label { font-size: .74rem; color: var(--gray); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 5px; }
+.card-value { font-size: 1.85rem; font-weight: 800; font-family: 'Cormorant Garamond', serif; }
+.card-sub   { font-size: .74rem; color: var(--gray); margin-top: 3px; }
+.c-gold  { border-top-color: var(--gold);  } .c-gold  .card-value { color: var(--gold);  }
+.c-navy  { border-top-color: var(--navy);  } .c-navy  .card-value { color: var(--navy);  }
+.c-green { border-top-color: var(--green); } .c-green .card-value { color: var(--green); }
+.c-red   { border-top-color: var(--red);   } .c-red   .card-value { color: var(--red);   }
+.c-amber { border-top-color: var(--amber); } .c-amber .card-value { color: var(--amber); }
+.c-teal  { border-top-color: var(--teal);  } .c-teal  .card-value { color: var(--teal);  }
+
+/* ── SECTION HEADER ── */
+.sec-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; flex-wrap: wrap; gap: 10px; }
+.sec-title { font-family: 'Cormorant Garamond', serif; font-size: 1.3rem; font-weight: 700; color: var(--prop-primary); }
+
+/* ── TABLE ── */
+.tbl-wrap { background: var(--warm); border-radius: var(--r); box-shadow: var(--shadow); overflow-x: auto; border: 1px solid var(--border); }
+table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+thead th { background: var(--prop-primary); color: #fff; padding: 12px 14px; text-align: left; font-weight: 800; font-size: .77rem; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
+tbody tr { border-bottom: 1px solid var(--border); transition: background .14s; }
+tbody tr:last-child { border-bottom: none; }
+tbody tr:hover { background: var(--prop-pale, var(--gold-pale)); }
+td { padding: 11px 14px; vertical-align: middle; }
+
+/* ── BADGE ── */
+.badge { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: .71rem; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; }
+.bg-green { background: var(--green-pale); color: var(--green); }
+.bg-red   { background: var(--red-pale);   color: var(--red);   }
+.bg-gold  { background: var(--gold-pale);  color: var(--gold);  }
+.bg-navy  { background: var(--navy-pale);  color: var(--navy);  }
+.bg-amber { background: var(--amber-pale); color: var(--amber); }
+.bg-teal  { background: var(--teal-pale);  color: var(--teal);  }
+.bg-gray  { background: #f3f4f6; color: var(--gray); }
+
+/* ── MODAL ── */
+.modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.52); z-index: 500; align-items: center; justify-content: center; padding: 16px; }
+.modal-bg.open { display: flex; }
+.modal { background: var(--warm); border-radius: 18px; padding: 28px; width: 100%; max-width: 540px; box-shadow: var(--shadow-lg); max-height: 92vh; overflow-y: auto; animation: slideUp .25s ease; }
+@keyframes slideUp { from { transform:translateY(28px); opacity:0; } to { transform:translateY(0); opacity:1; } }
+.modal-title { font-family: 'Cormorant Garamond', serif; font-size: 1.3rem; font-weight: 700; color: var(--prop-primary); margin-bottom: 20px; }
+.modal-footer { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; flex-wrap: wrap; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+/* ── CHARTS ── */
+.chart-box { background: var(--warm); border-radius: var(--r); padding: 20px; box-shadow: var(--shadow); border: 1px solid var(--border); }
+.chart-title { font-family: 'Cormorant Garamond', serif; font-size: 1rem; font-weight: 700; color: var(--prop-primary); margin-bottom: 14px; }
+.charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 22px; }
+
+/* ── NOTES ── */
+.notes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px,1fr)); gap: 14px; }
+.note-card { background: var(--warm); border-radius: var(--r); padding: 16px; box-shadow: var(--shadow); border: 1px solid var(--border); border-top: 4px solid var(--prop-accent); }
+.note-date { font-size: .72rem; color: var(--gray); margin-bottom: 7px; }
+.note-text { font-size: .9rem; line-height: 1.6; white-space: pre-wrap; }
+.note-actions { display: flex; gap: 8px; margin-top: 10px; }
+
+/* ── UNIT GRID ── */
+.unit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px,1fr)); gap: 10px; margin-bottom: 22px; }
+.unit-card { border-radius: 12px; padding: 12px 10px; text-align: center; border: 2px solid transparent; cursor: pointer; transition: all .18s; font-size: .8rem; font-weight: 700; }
+.unit-occupied { background: var(--green-pale); border-color: var(--green); color: var(--green); }
+.unit-vacant   { background: var(--red-pale);   border-color: var(--red);   color: var(--red);   }
+.unit-card:hover { transform: scale(1.04); box-shadow: var(--shadow); }
+.unit-num { font-size: 1.2rem; font-family: 'Cormorant Garamond', serif; font-weight: 700; margin-bottom: 3px; }
+
+/* ── PILL ROW ── */
+.pill-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+.pill { background: var(--warm); border: 1px solid var(--border); border-radius: 10px; padding: 9px 16px; font-size: .84rem; font-weight: 700; color: var(--prop-primary); box-shadow: 0 1px 4px rgba(0,0,0,.07); }
+.pill span { color: var(--prop-accent); }
+
+/* ── PROPERTY CARD (manage screen) ── */
+.prop-list-card { background: var(--warm); border-radius: var(--r); padding: 18px; border: 1px solid var(--border); box-shadow: var(--shadow); display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.prop-list-card h3 { font-family: 'Cormorant Garamond', serif; font-size: 1.1rem; font-weight: 700; color: var(--prop-primary); }
+.prop-list-card p { font-size: .78rem; color: var(--gray); margin-top: 3px; }
+
+/* ── EMPTY ── */
+.empty { text-align: center; padding: 40px 20px; color: var(--gray); }
+.empty-icon { font-size: 2.5rem; margin-bottom: 10px; }
+
+/* ── TOAST ── */
+#toast { position: fixed; bottom: 28px; right: 24px; z-index: 999; background: var(--prop-primary, var(--navy)); color: #fff; padding: 12px 22px; border-radius: 12px; font-size: .88rem; box-shadow: var(--shadow-lg); opacity: 0; transform: translateY(10px); transition: all .3s; pointer-events: none; }
+#toast.show { opacity: 1; transform: translateY(0); }
+
+/* ── SEARCH ── */
+.search-wrap { position: relative; margin-bottom: 16px; max-width: 340px; }
+.search-wrap input { padding-left: 36px; }
+.search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: .9rem; color: var(--gray); pointer-events: none; }
+
+/* ── OVERLAY ── */
+.overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 190; }
+.overlay.open { display: block; }
+
+/* ── PRINT ── */
+@media print {
+  #sidebar, .topbar, .no-print { display: none !important; }
+  #main { margin-left: 0 !important; }
+  .page { display: block !important; padding: 8px !important; }
+  body { font-size: 12px !important; }
+  .tbl-wrap { box-shadow: none !important; border: 1px solid #ccc !important; }
+  thead th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* ── RESPONSIVE ── */
+@media(max-width: 768px) {
+  #sidebar { transform: translateX(-100%); }
+  #sidebar.open { transform: translateX(0); }
+  #main { margin-left: 0; }
+  #hamburger { display: block; }
+  .overlay.open { display: block; }
+  .charts-row { grid-template-columns: 1fr; }
+  .page { padding: 14px 16px; }
+  .topbar { padding: 11px 16px; }
+  .cards-grid { grid-template-columns: 1fr 1fr; }
+  .form-row { grid-template-columns: 1fr; }
+  .picker-cards { grid-template-columns: 1fr; }
+}
+@media(max-width: 400px) { .cards-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════
+     SCREEN 1: LOGIN
+═══════════════════════════════════ -->
+<div id="screen-login" class="screen active">
+  <div class="login-box">
+    <div class="login-cross">✝</div>
+    <div class="login-title">Blessed Property Manager</div>
+    <div class="login-verse">"Commit to the Lord whatever you do, and he will establish your plans." – Proverbs 16:3</div>
+    <div class="login-err" id="login-err">Incorrect email or password. Please try again.</div>
+    <div class="form-group"><label>Email Address</label><input type="email" id="login-email" placeholder="yourname@email.com"/></div>
+    <div class="form-group"><label>Password</label><input type="password" id="login-pass" placeholder="Your password" onkeydown="if(event.key==='Enter')doLogin()"/></div>
+    <label class="remember-row"><input type="checkbox" id="remember-me" checked/> Remember me on this device</label>
+    <button class="btn btn-primary" style="width:100%;justify-content:center;font-size:1rem;padding:14px;background:var(--navy);color:#fff;" onclick="doLogin()">🔐 Sign In</button>
+    <p style="margin-top:16px;font-size:.76rem;color:var(--gray);">Trouble signing in? Contact your property manager.</p>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════
+     SCREEN 2: PROPERTY PICKER
+═══════════════════════════════════ -->
+<div id="screen-picker" class="screen">
+  <div class="picker-header">
+    <div class="picker-cross">✝</div>
+    <div class="picker-title">Blessed Property Manager</div>
+    <div class="picker-sub">Welcome back, <span class="picker-user" id="picker-username">—</span></div>
+    <div class="picker-verse" id="picker-verse">Loading scripture…</div>
+  </div>
+
+  <div class="picker-cards" id="picker-cards">
+    <!-- Dynamically generated -->
+  </div>
+
+  <button class="picker-add-btn" onclick="openModal('property-modal')">＋ Add New Property</button>
+
+  <div class="picker-footer">
+    <button onclick="doLogout()">🚪 Sign Out</button>
+    <button onclick="exportAllData()">📥 Export All Data</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════
+     SCREEN 3: APP (property workspace)
+═══════════════════════════════════ -->
+<div id="screen-app" class="screen">
+
+  <!-- SIDEBAR -->
+  <div id="sidebar">
+    <div class="sb-top-strip"></div>
+    <div class="sb-header">
+      <div class="sb-cross">✝</div>
+      <div class="sb-prop-name" id="sb-prop-name">Property</div>
+      <div class="sb-user" id="sb-user-name">—</div>
+    </div>
+    <div class="scripture-wrap" id="scripture-el">…</div>
+    <button class="switch-prop-btn" onclick="goToPicker()">
+      <span>⇄ Switch Property</span>
+      <span class="switch-icon">▾</span>
+    </button>
+    <nav>
+      <div class="nav-item active" onclick="showPage('dashboard')"><span class="nav-icon">🏠</span> Dashboard</div>
+      <div class="nav-item" onclick="showPage('units')"><span class="nav-icon">🏢</span> Units & Tenants</div>
+      <div class="nav-item" onclick="showPage('income')"><span class="nav-icon">💰</span> Rent Payments</div>
+      <div class="nav-item" onclick="showPage('late')"><span class="nav-icon">⚠️</span> Late Payments <span class="nav-badge" id="late-badge" style="display:none">!</span></div>
+      <div class="nav-item" onclick="showPage('expenses')"><span class="nav-icon">📋</span> Expenses</div>
+      <div class="nav-item" onclick="showPage('caretaker')"><span class="nav-icon">🔧</span> Caretaker</div>
+      <div class="nav-item" onclick="showPage('repairs')"><span class="nav-icon">🛠️</span> Repairs</div>
+      <div class="nav-item" onclick="showPage('vacancies')"><span class="nav-icon">🔑</span> Vacancies</div>
+      <div class="nav-item" onclick="showPage('notes')"><span class="nav-icon">📝</span> Notes</div>
+      <div class="nav-item" onclick="showPage('manage')"><span class="nav-icon">⚙️</span> Manage Properties</div>
+    </nav>
+    <div class="sb-footer">
+      <div class="sb-footer-btns">
+        <button class="sb-btn sb-btn-export no-print" onclick="printCurrentPage()">🖨️ Print Page</button>
+        <button class="sb-btn sb-btn-export no-print" onclick="openModal('pdf-modal')">📄 Save PDF</button>
+        <button class="sb-btn sb-btn-export no-print" onclick="exportAllData()">📥 Export Data</button>
+        <button class="sb-btn sb-btn-logout" onclick="doLogout()">🚪 Sign Out</button>
+      </div>
+      <div class="sb-copyright">© 2026 Blessed Property Mgr</div>
+    </div>
+  </div>
+
+  <div class="overlay" id="overlay" onclick="closeSidebar()"></div>
+
+  <!-- MAIN CONTENT -->
+  <div id="main">
+    <div class="topbar">
+      <div class="topbar-left">
+        <span id="hamburger" onclick="toggleSidebar()">☰</span>
+        <div class="topbar-prop-dot"></div>
+        <div class="topbar-title" id="page-title">Dashboard</div>
+      </div>
+      <div class="topbar-right no-print">
+        <button class="btn btn-outline btn-sm" onclick="goToPicker()" style="font-size:.8rem;">⇄ Switch Property</button>
+        <button class="btn btn-accent btn-sm" onclick="openModal('pdf-modal')">📄 PDF</button>
+      </div>
+    </div>
+
+    <!-- ── DASHBOARD ── -->
+    <div class="page active" id="page-dashboard">
+      <div class="cards-grid" id="dash-cards"></div>
+      <div class="charts-row">
+        <div class="chart-box"><div class="chart-title">📊 Income Overview</div><canvas id="chart-income" height="200"></canvas></div>
+        <div class="chart-box"><div class="chart-title">🏠 Occupancy</div><canvas id="chart-occupancy" height="200"></canvas></div>
+      </div>
+      <div class="sec-hdr"><div class="sec-title">⚠️ Outstanding Payments</div></div>
+      <div id="dash-unpaid"></div>
+    </div>
+
+    <!-- ── UNITS & TENANTS ── -->
+    <div class="page" id="page-units">
+      <div class="sec-hdr">
+        <div class="sec-title">Units & Tenants</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-outline btn-sm" onclick="openModal('unit-modal')">➕ Add Unit</button>
+          <button class="btn btn-accent" onclick="openModal('tenant-modal')">➕ Add Tenant</button>
+        </div>
+      </div>
+      <div class="search-wrap"><span class="search-icon">🔍</span><input id="tenant-search" placeholder="Search name or unit…" oninput="renderUnits()"/></div>
+      <div class="sec-title" style="font-size:1rem;margin-bottom:10px;">Unit Map</div>
+      <div class="unit-grid" id="unit-grid"></div>
+      <div class="sec-title" style="font-size:1rem;margin-bottom:10px;">Tenant List</div>
+      <div class="tbl-wrap"><table><thead><tr><th>Unit</th><th>Tenant</th><th>Phone</th><th>Rent (KES)</th><th>Move-in</th><th>Status</th><th>Actions</th></tr></thead><tbody id="tenant-tbody"></tbody></table></div>
+    </div>
+
+    <!-- ── PAYMENTS ── -->
+    <div class="page" id="page-income">
+      <div class="sec-hdr"><div class="sec-title">Rent Payments</div><button class="btn btn-accent" onclick="openModal('payment-modal')">➕ Add Payment</button></div>
+      <div class="pill-row" id="income-pills"></div>
+      <div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Tenant</th><th>Unit</th><th>Amount (KES)</th><th>Method</th><th>Notes</th><th>Actions</th></tr></thead><tbody id="payments-tbody"></tbody></table></div>
+    </div>
+
+    <!-- ── LATE ── -->
+    <div class="page" id="page-late">
+      <div class="sec-hdr"><div class="sec-title">⚠️ Late Payments</div><button class="btn btn-red" onclick="openModal('late-modal')">➕ Record Missed</button></div>
+      <div class="pill-row" id="late-pills"></div>
+      <div class="tbl-wrap"><table><thead><tr><th>Tenant</th><th>Unit</th><th>Month</th><th>Penalty (KES)</th><th>Reason</th><th>Status</th><th>Actions</th></tr></thead><tbody id="late-tbody"></tbody></table></div>
+    </div>
+
+    <!-- ── EXPENSES ── -->
+    <div class="page" id="page-expenses">
+      <div class="sec-hdr"><div class="sec-title">Expenses</div><button class="btn btn-accent" onclick="openModal('expense-modal')">➕ Add Expense</button></div>
+      <div class="pill-row" id="expense-pills"></div>
+      <div class="tbl-wrap"><table><thead><tr><th>Category</th><th>Amount (KES)</th><th>Date</th><th>Notes</th><th>Actions</th></tr></thead><tbody id="expense-tbody"></tbody></table></div>
+    </div>
+
+    <!-- ── CARETAKER ── -->
+    <div class="page" id="page-caretaker">
+      <div class="sec-hdr"><div class="sec-title">Caretaker Tasks</div><button class="btn btn-accent" onclick="openModal('caretaker-modal')">➕ Add Task</button></div>
+      <div class="tbl-wrap"><table><thead><tr><th>Task</th><th>Assigned</th><th>Completed</th><th>Status</th><th>Notes</th><th>Actions</th></tr></thead><tbody id="caretaker-tbody"></tbody></table></div>
+    </div>
+
+    <!-- ── REPAIRS ── -->
+    <div class="page" id="page-repairs">
+      <div class="sec-hdr"><div class="sec-title">Repairs</div><button class="btn btn-accent" onclick="openModal('repair-modal')">➕ Add Repair</button></div>
+      <div class="tbl-wrap"><table><thead><tr><th>Unit</th><th>Prev. Tenant</th><th>Description</th><th>Est. Cost</th><th>Paid By</th><th>Status</th><th>Actions</th></tr></thead><tbody id="repairs-tbody"></tbody></table></div>
+    </div>
+
+    <!-- ── VACANCIES ── -->
+    <div class="page" id="page-vacancies">
+      <div class="sec-hdr"><div class="sec-title">Vacant Units</div><button class="btn btn-accent" onclick="openModal('vacancy-modal')">➕ Record Vacancy</button></div>
+      <div class="tbl-wrap"><table><thead><tr><th>Unit</th><th>Date Vacated</th><th>Condition</th><th>Repair Needed</th><th>Notes</th><th>Actions</th></tr></thead><tbody id="vacancies-tbody"></tbody></table></div>
+    </div>
+
+    <!-- ── NOTES ── -->
+    <div class="page" id="page-notes">
+      <div class="sec-hdr"><div class="sec-title">Notes & Reminders</div><button class="btn btn-accent" onclick="openModal('note-modal')">➕ Add Note</button></div>
+      <div class="notes-grid" id="notes-grid"></div>
+    </div>
+
+    <!-- ── MANAGE PROPERTIES ── -->
+    <div class="page" id="page-manage">
+      <div class="sec-hdr"><div class="sec-title">Manage Properties</div><button class="btn btn-accent" onclick="openModal('property-modal')">➕ Add Property</button></div>
+      <div id="property-list"></div>
+    </div>
+  </div><!-- /main -->
+</div><!-- /screen-app -->
+
+<!-- ══════════════════════════════════
+     MODALS
+══════════════════════════════════ -->
+
+<!-- Unit -->
+<div class="modal-bg" id="unit-modal"><div class="modal">
+  <div class="modal-title">🏢 Add / Edit Unit</div>
+  <input type="hidden" id="u-id"/>
+  <div class="form-group"><label>Unit Number / Name</label><input id="u-number" placeholder="e.g. 1, A2, Ground Floor"/></div>
+  <div class="form-group"><label>Unit Type</label><select id="u-type"><option>Bedsitter</option><option>1 Bedroom</option><option>2 Bedroom</option><option>3 Bedroom</option><option>Shop</option><option>Store</option><option>Other</option></select></div>
+  <div class="form-group"><label>Standard Rent (KES)</label><input id="u-rent" type="number" placeholder="e.g. 8000"/></div>
+  <div class="form-group"><label>Notes</label><textarea id="u-notes"></textarea></div>
+  <div class="modal-footer"><button class="btn btn-outline" onclick="closeModal('unit-modal')">Cancel</button><button class="btn btn-accent" onclick="saveUnit()">Save Unit</button></div>
+</div></div>
+
+<!-- Tenant -->
+<div class="modal-bg" id="tenant-modal"><div class="modal">
+  <div class="modal-title">👤 Tenant Record</div>
+  <input type="hidden" id="t-id"/>
+  <div class="form-row">
+    <div class="form-group"><label>Full Name</label><input id="t-name" placeholder="Full name"/></div>
+    <div class="form-group"><label>Phone</label><input id="t-phone" placeholder="07xx xxx xxx"/></div>
+  </div>
+  <div class="form-row">
+    <div class="form-group"><label>Unit Number</label><input id="t-unit" placeholder="e.g. 1"/></div>
+    <div class="form-group"><label>Monthly Rent (KES)</label><input id="t-rent" type="number"/></div>
+  </div>
+  <div class="form-row">
+    <div class="form-group"><label>Deposit (KES)</label><input id="t-deposit" type="number"/></div>
+    <div class="form-group"><label>Move-in Date</label><input id="t-movein" type="date"/></div>
+  </div>
+  <div class="form-group"><label>Status</label><select id="t-status"><option>Active</option><option>Vacated</option></select></div>
+  <div class="form-group"><label>Notes</label><textarea id="t-notes"></textarea></div>
+  <div class="modal-footer"><button class="btn btn-outline" onclick="closeModal('tenant-modal')">Cancel</button><button class="btn btn-accent" onclick="saveTenant()">Save Tenant</button></div>
+</div></div>
+
+<!-- Payment -->
+<div class="modal-bg" id="payment-modal"><div class="modal">
+  <div class="modal-title">💰 Record Rent Payment</div>
+  <input type="hidden" id="pay-id"/>
+  <div class="form-group"><label>Tenant</label><select id="pay-tenant"></select></div>
+  <div class="form-row">
+    <div class="form-group"><label>Amount (KES)</label><input id="pay-amount" type="number"/></div>
+    <div class="form-group"><label>Date Paid</label><input id="pay-date" type="date"/></div>
+  </div>
+  <div class="form-group"><label>Payment Method</label><select id="pay-method"><option>M-Pesa</option><option>Bank Transfer</option><option>Cash</option><option>Cheque</option><option>Other</option></select></div>
+  <div class="form-group"><label>Notes / Reference</label><textarea id="pay-notes" placeholder="M-Pesa code, bank ref, etc."></textarea></div>
+  <div class="modal-footer"><button class="btn btn-outline" onclick="closeModal('payment-modal')">Cancel</button><button class="btn btn-accent" onclick="savePayment()">Save Payment</button></div>
+</div></div>
+
+<!-- Late -->
+<div class="modal-bg" id="late-modal"><div class="modal">
+  <div class="modal-title">⚠️ Record Late / Missed Payment</div>
+  <input type="hidden" id="late-id"/>
+  <div class="form-group"><label>Tenant</label><select id="late-tenant"></select></div>
+  <div class="form-row">
+    <div class="form-group"><label>Month Missed</label><input id="late-month" type="month"/></div>
+    <div class="form-group"><label>Penalty (KES)</label><input id="late-penalty" type="number" value="0"/></div>
+  </div>
+  <div class="form-group"><label>Reason</label><input id="late-reason" placeholder="e.g. No payment received"/></div>
+  <div class="form-group"><label>Status</label><select id="late-status"><option>Unpaid</option><option>Paid</option></select></div>
+  <div class="modal-footer"><button class="btn btn-outline" onclick="closeModal('late-modal')">Cancel</button><button class="btn btn-red" onclick="saveLate()">Record</button></div>
+</div></div>
+
+<!-- Expense -->
+<div class="modal-bg" id="expense-modal"><div class="modal">
+  <div class="modal-title">📋 Record Expense</div>
+  <input type="hidden" id="exp-id"/>
+  <div class="form-row">
+    <div class="form-group"><label>Category</label><select id="exp-cat"><option>Electricity</option><option>Water</option><option>Garbage</option><option>Security</option><option>Caretaker Salary</option><option>Maintenance</option><option>Management Fee</option><option>Other</option></select></div>
+    <div class="form-group"><label>Amount (KES)</label><input id="exp-amount" type="number"/></div>
+  </div>
+  <div class="form-group"><label>Date</label><input id="exp-date" type="date"/></div>
+  <div class="form-group"><label>Notes</label><textarea id="exp-notes" placeholder="Reference or details…"></textarea></div>
+  <div class="modal-footer"><button class="btn btn-outline" onclick="closeModal('expense-modal')">Cancel</button><button class="btn btn-accent" onclick="saveExpense()">Save</button></div>
+</div></div>
+
+<!-- Caretaker -->
+<div class="modal-bg" id="caretaker-modal"><div class="modal">
+  <div class="modal-title">🔧 Caretaker Task</div>
+  <input type="hidden" id="ct-id"/>
+  <div class="form-group"><label>Task Description</label><input id="ct-task" placeholder="e.g. Clean compound"/></div>
+  <div class="form-row">
+    <div class="form-group"><label>Date Assigned</label><input id="ct-assigned" type="date"/></div>
+    <div class="form-group"><label>Date Completed</label><input id="ct-completed" type="date"/></div>
+  </div>
+  <div class="form-group"><label>Status</label><select id="ct-status"><option>Pending</option><option>In Progress</option><option>Done</option></select></div>
+  <div class="form-group"><label>Notes</label><textarea id="ct-notes"></textarea></div>
+  <div class="modal-footer"><button class="btn btn-outline" onclick="closeModal('caretaker-modal')">Cancel</button><button class="btn btn-accent" onclick="saveCaretaker()">Save</button></div>
+</div></div>
+
+<!-- Repair -->
+<div class="modal-bg" id="repair-modal"><div class="modal">
+  <div class="modal-title">🛠️ Repair Record</div>
+  <input type="hidden" id="rp-id"/>
+  <div class="form-row">
+    <div class="form-group"><label>Unit</label><input id="rp-unit" placeholder="e.g. 3"/></div>
+    <div class="form-group"><label>Previous Tenant</label><input id="rp-tenant"/></div>
+  </div>
+  <div class="form-group"><label>Description</label><input id="rp-desc" placeholder="e.g. Broken window"/></div>
+  <div class="form-row">
+    <div class="form-group"><label>Estimated Cost (KES)</label><input id="rp-cost" type="number" value="0"/></div>
+    <div class="form-group"><label>Who Pays?</label><select id="rp-party"><option>Tenant Pays</option><option>Landlord Pays</option><option>Disputed</option></select></div>
+  </div>
+  <div class="form-group"><label>Status</label><select id="rp-status"><option>Pending</option><option>In Progress</option><option>Completed</option></select></div>
+  <div class="form-group"><label>Notes</label><textarea id="rp-notes"></textarea></div>
+  <div class="modal-footer"><button class="btn btn-outline" onclick="closeModal('repair-modal')">Cancel</button><button class="btn btn-accent" onclick="saveRepair()">Save</button></div>
+</div></div>
+
+<!-- Vacancy -->
+<div class="modal-bg" id="vacancy-modal"><div class="modal">
+  <div class="modal-title">🔑 Record Vacancy</div>
+  <input type="hidden" id="vac-id"/>
+  <div class="form-row">
+    <div class="form-group"><label>Unit Number</label><input id="vac-unit"/></div>
+    <div class="form-group"><label>Date Vacated</label><input id="vac-date" type="date"/></div>
+  </div>
+  <div class="form-row">
+    <div class="form-group"><label>Condition</label><select id="vac-cond"><option>Good</option><option>Fair</option><option>Needs Repair</option><option>Poor</option></select></div>
+    <div class="form-group"><label>Repair Needed?</label><select id="vac-repair"><option>No</option><option>Yes</option></select></div>
+  </div>
+  <div class="form-group"><label>Notes</label><textarea id="vac-notes"></textarea></div>
+  <div class="modal-footer"><button class="btn btn-outline" onclick="closeModal('vacancy-modal')">Cancel</button><button class="btn btn-accent" onclick="saveVacancy()">Save</button></div>
+</div></div>
+
+<!-- Note -->
+<div class="modal-bg" id="note-modal"><div class="modal">
+  <div class="modal-title">📝 Note / Reminder</div>
+  <input type="hidden" id="note-id"/>
+  <div class="form-group"><label>Your Note</label><textarea id="note-text" rows="5" placeholder="Write your reminder here…"></textarea></div>
+  <div class="modal-footer"><button class="btn btn-outline" onclick="closeModal('note-modal')">Cancel</button><button class="btn btn-accent" onclick="saveNote()">Save Note</button></div>
+</div></div>
+
+<!-- Property -->
+<div class="modal-bg" id="property-modal"><div class="modal">
+  <div class="modal-title">🏘️ Property Details</div>
+  <input type="hidden" id="prop-id"/>
+  <div class="form-group"><label>Property Name</label><input id="prop-name" placeholder="e.g. Zawadi Apartments"/></div>
+  <div class="form-group"><label>Location / Address</label><input id="prop-location" placeholder="e.g. Thika Road"/></div>
+  <div class="form-group"><label>Total Units</label><input id="prop-units" type="number" placeholder="20"/></div>
+  <div class="form-group"><label>Notes</label><textarea id="prop-notes"></textarea></div>
+  <div class="modal-footer"><button class="btn btn-outline" onclick="closeModal('property-modal')">Cancel</button><button class="btn btn-accent" onclick="saveProperty()">Save</button></div>
+</div></div>
+
+<!-- PDF -->
+<div class="modal-bg" id="pdf-modal"><div class="modal">
+  <div class="modal-title">📄 Generate PDF Report</div>
+  <div class="form-group"><label>Report Type</label>
+    <select id="pdf-type"><option value="full">Full Property Report</option><option value="income">Rent Payments Only</option><option value="expenses">Expenses Only</option><option value="tenants">Tenant List</option><option value="repairs">Repairs & Vacancies</option></select>
+  </div>
+  <div class="form-row">
+    <div class="form-group"><label>From Date (optional)</label><input id="pdf-from" type="date"/></div>
+    <div class="form-group"><label>To Date (optional)</label><input id="pdf-to" type="date"/></div>
+  </div>
+  <div class="modal-footer"><button class="btn btn-outline" onclick="closeModal('pdf-modal')">Cancel</button><button class="btn btn-primary" onclick="generatePDF()">📥 Download PDF</button></div>
+</div></div>
+
+<div id="toast"></div>
+
+<!-- ══════════════════════════════════
+     JAVASCRIPT
+══════════════════════════════════ -->
+<script>
+'use strict';
+
+// ── USERS ──────────────────────────────────────
+const USERS = [
+  { email:'dorcas@blueribb.on',  pass:'Dorcas2026!',  name:'Dorcas Wambui' },
+  { email:'manager@blueribb.on', pass:'Manager2026!', name:'Property Manager' },
+  { email:'family@blueribb.on',  pass:'Family2026!',  name:'Family Member' },
+];
+
+let currentUser = null;
+let activePropId = null;
+
+// ── STORAGE ────────────────────────────────────
+const DB = {
+  get(k)      { try { return JSON.parse(localStorage.getItem('bpm_'+k)) || []; } catch(e){ return []; } },
+  set(k,v)    { localStorage.setItem('bpm_'+k, JSON.stringify(v)); },
+  getO(k,d)   { try { return JSON.parse(localStorage.getItem('bpm_'+k)) ?? d; } catch(e){ return d; } },
+  setO(k,v)   { localStorage.setItem('bpm_'+k, JSON.stringify(v)); },
+};
+
+const uid   = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+const fmt   = n  => Number(n||0).toLocaleString('en-KE');
+const today = () => new Date().toISOString().slice(0,10);
+const nowDate = () => new Date().toLocaleDateString('en-KE',{day:'numeric',month:'long',year:'numeric'});
+
+// Helpers scoped to active property
+const pk  = k => `${activePropId}_${k}`;
+const gd  = k => DB.get(pk(k));
+const sd  = (k,v) => DB.set(pk(k), v);
+
+// ── SEED DATA ──────────────────────────────────
+function seedData() {
+  if (DB.getO('seeded_v3', false)) return;
+
+  const props = [
+    { id:'prop_br',  name:'Blue Ribbon Apartments', location:'Thika Road, Nairobi',  units:30, theme:'blueribb', notes:'' },
+    { id:'prop_zaw', name:'Zawadi Apartments',       location:'Westlands, Nairobi',   units:20, theme:'zawadi',   notes:'' },
+  ];
+  DB.set('properties', props);
+
+  // ── BLUE RIBBON ───────────────────────────────
+  const brt = [
+    {id:uid(),name:'Evans Mburika Lyani',   phone:'0700000001',unit:'1', rent:2500,deposit:5000,movein:'2024-01-01',status:'Active',notes:''},
+    {id:uid(),name:'Edwin Shikami',          phone:'0700000004',unit:'4', rent:2500,deposit:5000,movein:'2024-03-01',status:'Active',notes:''},
+    {id:uid(),name:'Derick Mbogere Nyogesa', phone:'0700000007',unit:'7', rent:2500,deposit:5000,movein:'2024-02-01',status:'Active',notes:''},
+    {id:uid(),name:'David Ouma',             phone:'0700000010',unit:'10',rent:3500,deposit:7000,movein:'2023-06-01',status:'Active',notes:''},
+    {id:uid(),name:'Stephen Odongo',         phone:'0700000013',unit:'13',rent:2500,deposit:5000,movein:'2024-05-01',status:'Active',notes:'Partial payer'},
+    {id:uid(),name:'Mbuthia Karatu',         phone:'0700000014',unit:'14',rent:2500,deposit:5000,movein:'2024-04-01',status:'Active',notes:''},
+    {id:uid(),name:'Brain Mobegi Nyaundi',   phone:'0700000016',unit:'16',rent:2500,deposit:5000,movein:'2024-01-01',status:'Active',notes:''},
+    {id:uid(),name:'Grace Muli',             phone:'0700000017',unit:'17',rent:2500,deposit:5000,movein:'2024-07-01',status:'Active',notes:''},
+    {id:uid(),name:'Kennedy Muthui',         phone:'0700000018',unit:'18',rent:2500,deposit:5000,movein:'2024-08-01',status:'Active',notes:''},
+    {id:uid(),name:'Henry Nyawara',          phone:'0700000019',unit:'19',rent:4000,deposit:8000,movein:'2023-11-01',status:'Active',notes:''},
+    {id:uid(),name:'Peter Silali Wanjala',   phone:'0700000023',unit:'23',rent:2500,deposit:5000,movein:'2024-06-01',status:'Active',notes:''},
+    {id:uid(),name:'Edith Wangari Gachuki',  phone:'0700000030',unit:'30',rent:3000,deposit:6000,movein:'2024-02-01',status:'Active',notes:''},
+  ];
+  DB.set('prop_br_tenants', brt);
+
+  DB.set('prop_br_payments', [
+    {id:uid(),tenantId:brt[0].id, tenantName:'Evans Mburika Lyani',   unit:'1', amount:3600,date:'2026-02-15',method:'M-Pesa',notes:''},
+    {id:uid(),tenantId:brt[1].id, tenantName:'Edwin Shikami',          unit:'4', amount:2500,date:'2026-02-14',method:'M-Pesa',notes:''},
+    {id:uid(),tenantId:brt[2].id, tenantName:'Derick Mbogere Nyogesa', unit:'7', amount:2500,date:'2026-02-16',method:'M-Pesa',notes:''},
+    {id:uid(),tenantId:brt[3].id, tenantName:'David Ouma',             unit:'10',amount:3500,date:'2026-02-12',method:'Bank Transfer',notes:''},
+    {id:uid(),tenantId:brt[4].id, tenantName:'Stephen Odongo',         unit:'13',amount:1000,date:'2026-02-10',method:'Cash',notes:'Partial'},
+    {id:uid(),tenantId:brt[5].id, tenantName:'Mbuthia Karatu',         unit:'14',amount:2500,date:'2026-02-14',method:'M-Pesa',notes:''},
+    {id:uid(),tenantId:brt[6].id, tenantName:'Brain Mobegi Nyaundi',   unit:'16',amount:5000,date:'2026-02-16',method:'M-Pesa',notes:'2 months'},
+    {id:uid(),tenantId:brt[7].id, tenantName:'Grace Muli',             unit:'17',amount:2500,date:'2026-02-15',method:'M-Pesa',notes:''},
+    {id:uid(),tenantId:brt[10].id,tenantName:'Peter Silali Wanjala',   unit:'23',amount:2500,date:'2026-02-13',method:'M-Pesa',notes:''},
+    {id:uid(),tenantId:brt[11].id,tenantName:'Edith Wangari Gachuki',  unit:'30',amount:3000,date:'2026-02-17',method:'M-Pesa',notes:''},
+  ]);
+  DB.set('prop_br_expenses', [
+    {id:uid(),cat:'Electricity',   amount:11500,date:'2026-02-16',notes:'PM04178'},
+    {id:uid(),cat:'Management Fee',amount:2145, date:'2026-02-18',notes:'7.5% of 28,600'},
+    {id:uid(),cat:'Other',         amount:9034, date:'2026-02-16',notes:'PM04187 cheque 001841'},
+  ]);
+  DB.set('prop_br_vacancies', ['2','3','5','6','8','9','11','12','15','20','21','22','24','25','26'].map(u=>({id:uid(),unit:u,date:'2026-01-01',cond:'Good',repair:'No',notes:''})));
+  DB.set('prop_br_late', [
+    {id:uid(),tenantId:brt[8].id, tenantName:'Kennedy Muthui',unit:'18',month:'2026-02',penalty:0,  reason:'No payment received',status:'Unpaid'},
+    {id:uid(),tenantId:brt[9].id, tenantName:'Henry Nyawara', unit:'19',month:'2026-02',penalty:500,reason:'No payment received',status:'Unpaid'},
+  ]);
+  DB.set('prop_br_units', [...Array(30)].map((_,i)=>({id:uid(),number:String(i+1),type:'Bedsitter',rent:2500,notes:''})));
+  DB.set('prop_br_caretaker', []);
+  DB.set('prop_br_repairs', []);
+  DB.set('prop_br_notes', []);
+
+  // ── ZAWADI ───────────────────────────────────
+  const zt = [
+    {id:uid(),name:'Alice Njeri Kamau',   phone:'0711100001',unit:'A1',rent:9000, deposit:18000,movein:'2024-03-01',status:'Active',notes:''},
+    {id:uid(),name:'James Otieno',         phone:'0711100002',unit:'A2',rent:9000, deposit:18000,movein:'2024-05-01',status:'Active',notes:''},
+    {id:uid(),name:'Patricia Wanjiku',     phone:'0711100003',unit:'A3',rent:9000, deposit:18000,movein:'2023-11-01',status:'Active',notes:''},
+    {id:uid(),name:'Samuel Mwangi',        phone:'0711100004',unit:'B1',rent:12000,deposit:24000,movein:'2024-01-01',status:'Active',notes:'2-bed'},
+    {id:uid(),name:'Rose Achieng',         phone:'0711100005',unit:'B2',rent:12000,deposit:24000,movein:'2024-02-01',status:'Active',notes:''},
+    {id:uid(),name:'Daniel Kipchoge',      phone:'0711100006',unit:'B3',rent:12000,deposit:24000,movein:'2024-06-01',status:'Active',notes:''},
+    {id:uid(),name:'Florence Muthoni',     phone:'0711100007',unit:'C1',rent:8500, deposit:17000,movein:'2024-07-01',status:'Active',notes:''},
+    {id:uid(),name:'George Kamau',         phone:'0711100008',unit:'C2',rent:8500, deposit:17000,movein:'2025-01-01',status:'Active',notes:''},
+    {id:uid(),name:'Naomi Wangari',        phone:'0711100009',unit:'C3',rent:8500, deposit:17000,movein:'2024-09-01',status:'Active',notes:'Has 1 child'},
+    {id:uid(),name:'Peter Njoroge',        phone:'0711100010',unit:'D1',rent:10000,deposit:20000,movein:'2023-08-01',status:'Active',notes:''},
+    {id:uid(),name:'Eunice Auma',          phone:'0711100011',unit:'D2',rent:10000,deposit:20000,movein:'2024-04-01',status:'Active',notes:''},
+    {id:uid(),name:'Michael Odhiambo',     phone:'0711100012',unit:'D3',rent:10000,deposit:20000,movein:'2024-10-01',status:'Active',notes:''},
+  ];
+  DB.set('prop_zaw_tenants', zt);
+  DB.set('prop_zaw_payments', [
+    {id:uid(),tenantId:zt[0].id, tenantName:'Alice Njeri Kamau', unit:'A1',amount:9000, date:'2026-02-05',method:'M-Pesa',notes:''},
+    {id:uid(),tenantId:zt[1].id, tenantName:'James Otieno',       unit:'A2',amount:9000, date:'2026-02-07',method:'Bank Transfer',notes:''},
+    {id:uid(),tenantId:zt[2].id, tenantName:'Patricia Wanjiku',   unit:'A3',amount:9000, date:'2026-02-04',method:'M-Pesa',notes:''},
+    {id:uid(),tenantId:zt[3].id, tenantName:'Samuel Mwangi',      unit:'B1',amount:12000,date:'2026-02-03',method:'M-Pesa',notes:''},
+    {id:uid(),tenantId:zt[4].id, tenantName:'Rose Achieng',       unit:'B2',amount:12000,date:'2026-02-06',method:'Cash',notes:''},
+    {id:uid(),tenantId:zt[6].id, tenantName:'Florence Muthoni',   unit:'C1',amount:8500, date:'2026-02-08',method:'M-Pesa',notes:''},
+    {id:uid(),tenantId:zt[7].id, tenantName:'George Kamau',       unit:'C2',amount:8500, date:'2026-02-09',method:'M-Pesa',notes:''},
+    {id:uid(),tenantId:zt[9].id, tenantName:'Peter Njoroge',      unit:'D1',amount:10000,date:'2026-02-02',method:'Bank Transfer',notes:''},
+    {id:uid(),tenantId:zt[10].id,tenantName:'Eunice Auma',        unit:'D2',amount:10000,date:'2026-02-10',method:'M-Pesa',notes:''},
+  ]);
+  DB.set('prop_zaw_expenses', [
+    {id:uid(),cat:'Electricity',   amount:8200,date:'2026-02-15',notes:'KPLC monthly'},
+    {id:uid(),cat:'Water',         amount:3400,date:'2026-02-15',notes:'Nairobi Water'},
+    {id:uid(),cat:'Security',      amount:5000,date:'2026-02-01',notes:'Security company'},
+    {id:uid(),cat:'Management Fee',amount:1912,date:'2026-02-18',notes:'7.5% of collections'},
+  ]);
+  DB.set('prop_zaw_vacancies', [
+    {id:uid(),unit:'E1',date:'2025-12-01',cond:'Good',    repair:'No', notes:'New unit'},
+    {id:uid(),unit:'E2',date:'2025-12-01',cond:'Good',    repair:'No', notes:'New unit'},
+    {id:uid(),unit:'F1',date:'2026-01-15',cond:'Needs Repair',repair:'Yes',notes:'Broken door'},
+    {id:uid(),unit:'F2',date:'2026-02-01',cond:'Fair',    repair:'No', notes:''},
+  ]);
+  DB.set('prop_zaw_late', [
+    {id:uid(),tenantId:zt[5].id, tenantName:'Daniel Kipchoge', unit:'B3',month:'2026-02',penalty:600,reason:'No response to calls',status:'Unpaid'},
+    {id:uid(),tenantId:zt[8].id, tenantName:'Naomi Wangari',   unit:'C3',month:'2026-02',penalty:0,  reason:'Promised by 20th',  status:'Unpaid'},
+    {id:uid(),tenantId:zt[11].id,tenantName:'Michael Odhiambo',unit:'D3',month:'2026-02',penalty:500,reason:'Partial only',       status:'Unpaid'},
+  ]);
+  DB.set('prop_zaw_units', [
+    ...['A1','A2','A3'].map(n=>({id:uid(),number:n,type:'Bedsitter',rent:9000,notes:''})),
+    ...['B1','B2','B3'].map(n=>({id:uid(),number:n,type:'2 Bedroom',rent:12000,notes:''})),
+    ...['C1','C2','C3'].map(n=>({id:uid(),number:n,type:'1 Bedroom',rent:8500,notes:''})),
+    ...['D1','D2','D3'].map(n=>({id:uid(),number:n,type:'1 Bedroom',rent:10000,notes:''})),
+    ...['E1','E2','F1','F2'].map(n=>({id:uid(),number:n,type:'2 Bedroom',rent:13000,notes:''})),
+  ]);
+  DB.set('prop_zaw_caretaker', []);
+  DB.set('prop_zaw_repairs', []);
+  DB.set('prop_zaw_notes', []);
+
+  DB.setO('seeded_v3', true);
+}
+
+// ── AUTH ───────────────────────────────────────
+function doLogin() {
+  const email = document.getElementById('login-email').value.trim().toLowerCase();
+  const pass  = document.getElementById('login-pass').value;
+  const user  = USERS.find(u => u.email===email && u.pass===pass);
+  if (!user) { document.getElementById('login-err').style.display='block'; return; }
+  document.getElementById('login-err').style.display='none';
+  currentUser = user;
+  if (document.getElementById('remember-me').checked)
+    localStorage.setItem('bpm_session', JSON.stringify({email,pass}));
+  showScreen('picker');
+  renderPicker();
+}
+
+function doLogout() {
+  localStorage.removeItem('bpm_session');
+  currentUser = null; activePropId = null;
+  showScreen('login');
+}
+
+function checkAutoLogin() {
+  const s = localStorage.getItem('bpm_session');
+  if (!s) return;
+  try {
+    const {email,pass} = JSON.parse(s);
+    const user = USERS.find(u=>u.email===email && u.pass===pass);
+    if (user) { currentUser=user; showScreen('picker'); renderPicker(); }
+  } catch(e){}
+}
+
+// ── SCREENS ────────────────────────────────────
+function showScreen(name) {
+  ['login','picker','app'].forEach(s=>{
+    const el = document.getElementById('screen-'+s);
+    el.classList.toggle('active', s===name);
+  });
+}
+
+// ── PROPERTY PICKER ────────────────────────────
+const SCRIPTURES = [
+  '"Commit to the Lord whatever you do." — Proverbs 16:3',
+  '"The blessing of the Lord brings wealth." — Proverbs 10:22',
+  '"Trust in the Lord with all your heart." — Proverbs 3:5',
+  '"With God all things are possible." — Matthew 19:26',
+  '"The Lord bless your going out and coming in." — Psalm 121:8',
+  '"Give, and it will be given to you." — Luke 6:38',
+  '"Be strong and courageous." — Joshua 1:9',
+  '"He who tends a fig tree will eat its fruit." — Proverbs 27:18',
+];
+let scIdx=0;
+function startScriptures() {
+  const els = [document.getElementById('picker-verse'), document.getElementById('scripture-el')];
+  const rot = () => {
+    const t = SCRIPTURES[scIdx++ % SCRIPTURES.length];
+    els.forEach(e=>{ if(e){ e.style.opacity='0'; setTimeout(()=>{ e.textContent=t; e.style.opacity='1'; },450); } });
+  };
+  rot(); setInterval(rot, 9000);
+}
+
+function propStats(id) {
+  const t=DB.get(id+'_tenants'), p=DB.get(id+'_payments'), e=DB.get(id+'_expenses'), v=DB.get(id+'_vacancies');
+  return {
+    paid:    p.reduce((s,x)=>s+Number(x.amount||0),0),
+    exp:     e.reduce((s,x)=>s+Number(x.amount||0),0),
+    occ:     t.filter(x=>x.status==='Active').length,
+    vacant:  v.length,
+    unpaid:  t.filter(x=>x.status==='Active' && !p.find(pp=>pp.tenantId===x.id)).length,
+  };
+}
+
+function renderPicker() {
+  document.getElementById('picker-username').textContent = currentUser?.name || '—';
+  const props = DB.get('properties');
+  const container = document.getElementById('picker-cards');
+
+  container.innerHTML = props.map((p,i) => {
+    const s = propStats(p.id);
+    const theme = p.theme||'blueribb';
+    const icons = {blueribb:'🏘️', zawadi:'🏡'};
+    const icon = icons[theme] || '🏠';
+    return `
+    <div class="picker-card theme-${theme}">
+      <div class="picker-card-icon">${icon}</div>
+      <div class="picker-card-name">${p.name}</div>
+      <div class="picker-card-loc">📍 ${p.location||'Nairobi'}</div>
+      <div class="picker-card-stats">
+        <div class="pcs"><div class="pcs-label">Rent Collected</div><div class="pcs-val">KES ${fmt(s.paid)}</div></div>
+        <div class="pcs"><div class="pcs-label">Outstanding</div><div class="pcs-val" style="color:var(--red)">${s.unpaid} tenant${s.unpaid!==1?'s':''}</div></div>
+        <div class="pcs"><div class="pcs-label">Occupied</div><div class="pcs-val" style="color:var(--green)">${s.occ} units</div></div>
+        <div class="pcs"><div class="pcs-label">Vacant</div><div class="pcs-val">${s.vacant} units</div></div>
+      </div>
+      <button class="picker-enter-btn" onclick="enterProperty('${p.id}')">Enter ${p.name.split(' ')[0]} →</button>
+    </div>`;
+  }).join('');
+}
+
+function enterProperty(id) {
+  activePropId = id;
+  const props  = DB.get('properties');
+  const prop   = props.find(p=>p.id===id);
+  const theme  = prop?.theme || 'blueribb';
+
+  // Apply theme to app shell
+  document.getElementById('screen-app').className = 'screen active';
+  document.getElementById('sidebar').className = `theme-${theme}`;
+  document.getElementById('sb-prop-name').textContent  = prop?.name || '—';
+  document.getElementById('sb-user-name').textContent  = currentUser?.name || '—';
+
+  // Apply CSS variables for theme
+  const root = document.documentElement;
+  if (theme==='zawadi') {
+    root.style.setProperty('--prop-primary',   '#1a6b6b');
+    root.style.setProperty('--prop-accent',    '#2a9494');
+    root.style.setProperty('--prop-accent-lt', '#7dd4d4');
+    root.style.setProperty('--prop-pale',      '#e0f4f4');
+  } else {
+    root.style.setProperty('--prop-primary',   '#1b3a5c');
+    root.style.setProperty('--prop-accent',    '#c8942a');
+    root.style.setProperty('--prop-accent-lt', '#f0c96e');
+    root.style.setProperty('--prop-pale',      '#fef5dc');
+  }
+
+  showScreen('app');
+  showPage('dashboard');
+  updateLateBadge();
+}
+
+function goToPicker() {
+  showScreen('picker');
+  renderPicker();
+}
+
+// ── NAVIGATION ─────────────────────────────────
+const PAGE_TITLES = {
+  dashboard:'Dashboard', units:'Units & Tenants', income:'Rent Payments',
+  late:'Late Payments',  expenses:'Expenses',     caretaker:'Caretaker Tasks',
+  repairs:'Repairs',     vacancies:'Vacant Units', notes:'Notes & Reminders',
+  manage:'Manage Properties',
+};
+let incomeChart=null, occupancyChart=null;
+
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+name)?.classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n=>{
+    n.classList.toggle('active', n.getAttribute('onclick')?.includes(`'${name}'`));
+  });
+  document.getElementById('page-title').textContent = PAGE_TITLES[name]||'';
+  closeSidebar();
+  ({
+    dashboard: renderDashboard, units: renderUnits, income: renderPayments,
+    late: renderLate, expenses: renderExpenses, caretaker: renderCaretaker,
+    repairs: renderRepairs, vacancies: renderVacancies, notes: renderNotes,
+    manage: renderManage,
+  }[name] || (()=>{}))();
+  updateLateBadge();
+}
+
+function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); document.getElementById('overlay').classList.toggle('open'); }
+function closeSidebar()  { document.getElementById('sidebar').classList.remove('open');  document.getElementById('overlay').classList.remove('open');  }
+
+// ── DASHBOARD ──────────────────────────────────
+function renderDashboard() {
+  const tenants  = gd('tenants'),  payments = gd('payments'),
+        expenses = gd('expenses'), repairs  = gd('repairs'),
+        vacs     = gd('vacancies'),caretaker= gd('caretaker');
+
+  const paid   = payments.reduce((s,p)=>s+Number(p.amount||0),0);
+  const exp    = expenses.reduce((s,e)=>s+Number(e.amount||0),0);
+  const occ    = tenants.filter(t=>t.status==='Active').length;
+  const vacN   = vacs.length;
+  const repN   = repairs.filter(r=>r.status!=='Completed').length;
+  const taskN  = caretaker.filter(t=>t.status!=='Done').length;
+  const inv    = tenants.filter(t=>t.status==='Active').reduce((s,t)=>s+Number(t.rent||0),0);
+  const owed   = Math.max(0, inv - paid);
+
+  document.getElementById('dash-cards').innerHTML = `
+    <div class="card c-gold"><span class="card-icon">💰</span><div class="card-label">Rent Collected</div><div class="card-value">KES ${fmt(paid)}</div><div class="card-sub">This period</div></div>
+    <div class="card c-red"><span class="card-icon">📉</span><div class="card-label">Outstanding</div><div class="card-value">KES ${fmt(owed)}</div><div class="card-sub">Unpaid rent</div></div>
+    <div class="card c-navy"><span class="card-icon">📋</span><div class="card-label">Expenses</div><div class="card-value">KES ${fmt(exp)}</div><div class="card-sub">This period</div></div>
+    <div class="card c-green"><span class="card-icon">🏡</span><div class="card-label">Occupied</div><div class="card-value">${occ}</div><div class="card-sub">Active tenants</div></div>
+    <div class="card c-amber"><span class="card-icon">🔑</span><div class="card-label">Vacant</div><div class="card-value">${vacN}</div><div class="card-sub">Empty units</div></div>
+    <div class="card c-red"><span class="card-icon">🛠️</span><div class="card-label">Repairs Open</div><div class="card-value">${repN}</div><div class="card-sub">Pending</div></div>
+    <div class="card c-amber"><span class="card-icon">🔧</span><div class="card-label">Caretaker Tasks</div><div class="card-value">${taskN}</div><div class="card-sub">Pending</div></div>
+    <div class="card c-green"><span class="card-icon">✅</span><div class="card-label">Net Income</div><div class="card-value">KES ${fmt(paid-exp)}</div><div class="card-sub">After expenses</div></div>`;
+
+  if (incomeChart)    { incomeChart.destroy();    incomeChart=null; }
+  if (occupancyChart) { occupancyChart.destroy(); occupancyChart=null; }
+
+  const prop = DB.get('properties').find(p=>p.id===activePropId);
+  const theme = prop?.theme||'blueribb';
+  const primaryCol = theme==='zawadi' ? '#1a6b6b' : '#1b3a5c';
+  const accentCol  = theme==='zawadi' ? '#2a9494' : '#c8942a';
+
+  incomeChart = new Chart(document.getElementById('chart-income').getContext('2d'), {
+    type:'bar', data:{ labels:['Invoiced','Collected','Expenses'], datasets:[{ data:[inv,paid,exp], backgroundColor:[primaryCol,accentCol,'#b93232'], borderRadius:10 }] },
+    options:{ plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true,ticks:{callback:v=>'KES '+fmt(v)}}}, responsive:true }
+  });
+  occupancyChart = new Chart(document.getElementById('chart-occupancy').getContext('2d'), {
+    type:'doughnut', data:{ labels:['Occupied','Vacant'], datasets:[{ data:[occ,vacN], backgroundColor:[accentCol,'#e4d5b7'], borderWidth:0 }] },
+    options:{ plugins:{legend:{position:'bottom'}}, cutout:'65%', responsive:true }
+  });
+
+  const unpaid = tenants.filter(t=>t.status==='Active' && !payments.find(p=>p.tenantId===t.id));
+  const el = document.getElementById('dash-unpaid');
+  if (!unpaid.length) { el.innerHTML='<div class="empty"><div class="empty-icon">🎉</div><p>All active tenants have a payment recorded!</p></div>'; return; }
+  el.innerHTML=`<div class="tbl-wrap"><table><thead><tr><th>Unit</th><th>Tenant</th><th>Rent Due</th><th>Status</th></tr></thead><tbody>${
+    unpaid.map(t=>`<tr><td><strong>Unit ${t.unit}</strong></td><td>${t.name}</td><td>KES ${fmt(t.rent)}</td><td><span class="badge bg-red">NOT PAID</span></td></tr>`).join('')
+  }</tbody></table></div>`;
+}
+
+// ── UNITS ──────────────────────────────────────
+function renderUnits() {
+  const units=gd('units'), tenants=gd('tenants');
+  const q=(document.getElementById('tenant-search')?.value||'').toLowerCase();
+
+  document.getElementById('unit-grid').innerHTML = units.length
+    ? units.map(u=>{ const t=tenants.find(x=>x.unit===u.number&&x.status==='Active'); return `<div class="unit-card ${t?'unit-occupied':'unit-vacant'}" onclick="filterByUnit('${u.number}')"><div class="unit-num">${u.number}</div><div>${t?t.name.split(' ')[0]:'VACANT'}</div><div style="font-size:.68rem;margin-top:2px;opacity:.8">${u.type}</div></div>`; }).join('')
+    : '<p style="color:var(--gray);font-size:.85rem;margin-bottom:14px;">No units yet. Add units with the button above.</p>';
+
+  const filtered=tenants.filter(t=>!q||t.name.toLowerCase().includes(q)||t.unit.toLowerCase().includes(q));
+  document.getElementById('tenant-tbody').innerHTML = filtered.length
+    ? filtered.map(t=>`<tr><td><strong>Unit ${t.unit}</strong></td><td>${t.name}<br><small style="color:var(--gray)">${t.phone||''}</small></td><td>${t.phone||'-'}</td><td>KES ${fmt(t.rent)}</td><td>${t.movein||'-'}</td><td><span class="badge ${t.status==='Active'?'bg-green':'bg-gray'}">${t.status}</span></td><td><button class="btn btn-outline btn-xs" onclick="editTenant('${t.id}')">✏️</button> <button class="btn btn-red btn-xs" onclick="delTenant('${t.id}')">🗑️</button></td></tr>`).join('')
+    : '<tr><td colspan="7"><div class="empty"><div class="empty-icon">👤</div><p>No tenants found.</p></div></td></tr>';
+}
+function filterByUnit(n){ document.getElementById('tenant-search').value=n; renderUnits(); }
+
+function saveUnit(){
+  const id=document.getElementById('u-id').value;
+  const rec={id:id||uid(),number:document.getElementById('u-number').value.trim(),type:document.getElementById('u-type').value,rent:document.getElementById('u-rent').value,notes:document.getElementById('u-notes').value};
+  if(!rec.number){toast('Enter unit number');return;}
+  let d=gd('units'); if(id){d=d.map(x=>x.id===id?rec:x);}else{d.push(rec);} sd('units',d);
+  closeModal('unit-modal'); renderUnits(); toast('Unit saved ✅');
+}
+function saveTenant(){
+  const id=document.getElementById('t-id').value;
+  const rec={id:id||uid(),name:document.getElementById('t-name').value.trim(),phone:document.getElementById('t-phone').value.trim(),unit:document.getElementById('t-unit').value.trim(),rent:document.getElementById('t-rent').value,deposit:document.getElementById('t-deposit').value,movein:document.getElementById('t-movein').value,status:document.getElementById('t-status').value,notes:document.getElementById('t-notes').value};
+  if(!rec.name||!rec.unit){toast('Name and unit required');return;}
+  let d=gd('tenants'); if(id){d=d.map(x=>x.id===id?rec:x);}else{d.push(rec);} sd('tenants',d);
+  closeModal('tenant-modal'); renderUnits(); toast('Tenant saved ✅');
+}
+function editTenant(id){
+  const t=gd('tenants').find(x=>x.id===id); if(!t)return;
+  ['id','name','phone','unit','rent','deposit','movein','status','notes'].forEach(k=>{ const el=document.getElementById('t-'+k); if(el) el.value=t[k]||''; });
+  openModal('tenant-modal');
+}
+function delTenant(id){ if(!confirm('Delete tenant record?'))return; sd('tenants',gd('tenants').filter(t=>t.id!==id)); renderUnits(); toast('Deleted'); }
+
+// ── PAYMENTS ───────────────────────────────────
+function renderPayments(){
+  const d=gd('payments'), total=d.reduce((s,p)=>s+Number(p.amount||0),0);
+  document.getElementById('income-pills').innerHTML=`<div class="pill">Total: <span>KES ${fmt(total)}</span></div><div class="pill">Records: <span>${d.length}</span></div>`;
+  document.getElementById('payments-tbody').innerHTML=d.length
+    ? [...d].reverse().map(p=>`<tr><td>${p.date||'-'}</td><td>${p.tenantName||'-'}</td><td>Unit ${p.unit}</td><td><strong>KES ${fmt(p.amount)}</strong></td><td><span class="badge bg-navy">${p.method||'-'}</span></td><td>${p.notes||'-'}</td><td><button class="btn btn-outline btn-xs" onclick="editPayment('${p.id}')">✏️</button> <button class="btn btn-red btn-xs" onclick="delPayment('${p.id}')">🗑️</button></td></tr>`).join('')
+    : '<tr><td colspan="7"><div class="empty"><div class="empty-icon">💰</div><p>No payments yet.</p></div></td></tr>';
+}
+function populateTenantDDs(){
+  const opts=gd('tenants').filter(t=>t.status==='Active').map(t=>`<option value="${t.id}" data-name="${t.name}" data-unit="${t.unit}">${t.name} (Unit ${t.unit})</option>`).join('');
+  ['pay-tenant','late-tenant'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML=opts;});
+}
+function savePayment(){
+  const id=document.getElementById('pay-id').value;
+  const sel=document.getElementById('pay-tenant'), opt=sel.options[sel.selectedIndex];
+  const rec={id:id||uid(),tenantId:sel.value,tenantName:opt?.dataset.name||'',unit:opt?.dataset.unit||'',amount:document.getElementById('pay-amount').value,date:document.getElementById('pay-date').value,method:document.getElementById('pay-method').value,notes:document.getElementById('pay-notes').value};
+  if(!rec.tenantId||!rec.amount){toast('Select tenant and enter amount');return;}
+  let d=gd('payments'); if(id){d=d.map(x=>x.id===id?rec:x);}else{d.push(rec);} sd('payments',d);
+  closeModal('payment-modal'); renderPayments(); toast('Payment saved ✅');
+}
+function editPayment(id){ const p=gd('payments').find(x=>x.id===id);if(!p)return; populateTenantDDs(); document.getElementById('pay-id').value=p.id; document.getElementById('pay-tenant').value=p.tenantId; document.getElementById('pay-amount').value=p.amount; document.getElementById('pay-date').value=p.date; document.getElementById('pay-method').value=p.method; document.getElementById('pay-notes').value=p.notes; openModal('payment-modal'); }
+function delPayment(id){ if(!confirm('Delete payment?'))return; sd('payments',gd('payments').filter(p=>p.id!==id)); renderPayments(); toast('Deleted'); }
+
+// ── LATE ───────────────────────────────────────
+function renderLate(){
+  const d=gd('late'), totalPen=d.filter(l=>l.status==='Unpaid').reduce((s,l)=>s+Number(l.penalty||0),0);
+  document.getElementById('late-pills').innerHTML=`<div class="pill">Unpaid Penalties: <span style="color:var(--red)">KES ${fmt(totalPen)}</span></div><div class="pill">Cases: <span>${d.length}</span></div>`;
+  document.getElementById('late-tbody').innerHTML=d.length
+    ? d.map(l=>`<tr><td>${l.tenantName||'-'}</td><td>Unit ${l.unit||'-'}</td><td>${l.month||'-'}</td><td>KES ${fmt(l.penalty)}</td><td>${l.reason||'-'}</td><td><span class="badge ${l.status==='Paid'?'bg-green':'bg-red'}">${l.status}</span></td><td><button class="btn btn-outline btn-xs" onclick="editLate('${l.id}')">✏️</button> <button class="btn btn-red btn-xs" onclick="delLate('${l.id}')">🗑️</button></td></tr>`).join('')
+    : '<tr><td colspan="7"><div class="empty"><div class="empty-icon">✅</div><p>No late payments recorded.</p></div></td></tr>';
+}
+function updateLateBadge(){ const n=gd('late').filter(l=>l.status==='Unpaid').length; const b=document.getElementById('late-badge'); if(b){b.textContent=n;b.style.display=n?'inline':'none';} }
+function saveLate(){ const id=document.getElementById('late-id').value; const sel=document.getElementById('late-tenant'),opt=sel.options[sel.selectedIndex]; const rec={id:id||uid(),tenantId:sel.value,tenantName:opt?.dataset.name||'',unit:opt?.dataset.unit||'',month:document.getElementById('late-month').value,penalty:document.getElementById('late-penalty').value||0,reason:document.getElementById('late-reason').value,status:document.getElementById('late-status').value}; let d=gd('late');if(id){d=d.map(x=>x.id===id?rec:x);}else{d.push(rec);} sd('late',d); closeModal('late-modal'); renderLate(); updateLateBadge(); toast('Recorded ✅'); }
+function editLate(id){ const l=gd('late').find(x=>x.id===id);if(!l)return; populateTenantDDs(); document.getElementById('late-id').value=l.id; document.getElementById('late-tenant').value=l.tenantId; document.getElementById('late-month').value=l.month; document.getElementById('late-penalty').value=l.penalty; document.getElementById('late-reason').value=l.reason; document.getElementById('late-status').value=l.status; openModal('late-modal'); }
+function delLate(id){ if(!confirm('Delete?'))return; sd('late',gd('late').filter(l=>l.id!==id)); renderLate(); updateLateBadge(); toast('Deleted'); }
+
+// ── EXPENSES ───────────────────────────────────
+function renderExpenses(){ const d=gd('expenses'),total=d.reduce((s,e)=>s+Number(e.amount||0),0); document.getElementById('expense-pills').innerHTML=`<div class="pill">Total: <span style="color:var(--red)">KES ${fmt(total)}</span></div><div class="pill">Records: <span>${d.length}</span></div>`; document.getElementById('expense-tbody').innerHTML=d.length?[...d].reverse().map(e=>`<tr><td><span class="badge bg-navy">${e.cat}</span></td><td><strong>KES ${fmt(e.amount)}</strong></td><td>${e.date||'-'}</td><td>${e.notes||'-'}</td><td><button class="btn btn-outline btn-xs" onclick="editExpense('${e.id}')">✏️</button> <button class="btn btn-red btn-xs" onclick="delExpense('${e.id}')">🗑️</button></td></tr>`).join(''):'<tr><td colspan="5"><div class="empty"><div class="empty-icon">📋</div><p>No expenses yet.</p></div></td></tr>'; }
+function saveExpense(){ const id=document.getElementById('exp-id').value; const rec={id:id||uid(),cat:document.getElementById('exp-cat').value,amount:document.getElementById('exp-amount').value,date:document.getElementById('exp-date').value,notes:document.getElementById('exp-notes').value}; if(!rec.amount){toast('Enter amount');return;} let d=gd('expenses');if(id){d=d.map(x=>x.id===id?rec:x);}else{d.push(rec);} sd('expenses',d); closeModal('expense-modal'); renderExpenses(); toast('Saved ✅'); }
+function editExpense(id){ const e=gd('expenses').find(x=>x.id===id);if(!e)return; ['id','cat','amount','date','notes'].forEach(k=>{const el=document.getElementById('exp-'+k);if(el)el.value=e[k]||'';}); openModal('expense-modal'); }
+function delExpense(id){ if(!confirm('Delete?'))return; sd('expenses',gd('expenses').filter(e=>e.id!==id)); renderExpenses(); toast('Deleted'); }
+
+// ── CARETAKER ──────────────────────────────────
+function renderCaretaker(){ const d=gd('caretaker'); document.getElementById('caretaker-tbody').innerHTML=d.length?[...d].reverse().map(t=>`<tr><td>${t.task}</td><td>${t.assigned||'-'}</td><td>${t.completed||'-'}</td><td><span class="badge ${t.status==='Done'?'bg-green':t.status==='In Progress'?'bg-amber':'bg-red'}">${t.status}</span></td><td>${t.notes||'-'}</td><td><button class="btn btn-outline btn-xs" onclick="editCaretaker('${t.id}')">✏️</button> <button class="btn btn-red btn-xs" onclick="delCaretaker('${t.id}')">🗑️</button></td></tr>`).join(''):'<tr><td colspan="6"><div class="empty"><div class="empty-icon">🔧</div><p>No tasks yet.</p></div></td></tr>'; }
+function saveCaretaker(){ const id=document.getElementById('ct-id').value; const rec={id:id||uid(),task:document.getElementById('ct-task').value,assigned:document.getElementById('ct-assigned').value,completed:document.getElementById('ct-completed').value,status:document.getElementById('ct-status').value,notes:document.getElementById('ct-notes').value}; if(!rec.task){toast('Enter task');return;} let d=gd('caretaker');if(id){d=d.map(x=>x.id===id?rec:x);}else{d.push(rec);} sd('caretaker',d); closeModal('caretaker-modal'); renderCaretaker(); toast('Saved ✅'); }
+function editCaretaker(id){ const t=gd('caretaker').find(x=>x.id===id);if(!t)return; ['id','task','assigned','completed','status','notes'].forEach(k=>{const el=document.getElementById('ct-'+k);if(el)el.value=t[k]||'';}); openModal('caretaker-modal'); }
+function delCaretaker(id){ if(!confirm('Delete?'))return; sd('caretaker',gd('caretaker').filter(t=>t.id!==id)); renderCaretaker(); toast('Deleted'); }
+
+// ── REPAIRS ────────────────────────────────────
+function renderRepairs(){ const d=gd('repairs'); document.getElementById('repairs-tbody').innerHTML=d.length?[...d].reverse().map(r=>`<tr><td>Unit ${r.unit}</td><td>${r.tenant||'-'}</td><td>${r.desc}</td><td>KES ${fmt(r.cost)}</td><td><span class="badge ${r.party==='Tenant Pays'?'bg-red':'bg-navy'}">${r.party}</span></td><td><span class="badge ${r.status==='Completed'?'bg-green':r.status==='In Progress'?'bg-amber':'bg-red'}">${r.status}</span></td><td><button class="btn btn-outline btn-xs" onclick="editRepair('${r.id}')">✏️</button> <button class="btn btn-red btn-xs" onclick="delRepair('${r.id}')">🗑️</button></td></tr>`).join(''):'<tr><td colspan="7"><div class="empty"><div class="empty-icon">🛠️</div><p>No repairs yet.</p></div></td></tr>'; }
+function saveRepair(){ const id=document.getElementById('rp-id').value; const rec={id:id||uid(),unit:document.getElementById('rp-unit').value,tenant:document.getElementById('rp-tenant').value,desc:document.getElementById('rp-desc').value,cost:document.getElementById('rp-cost').value||0,party:document.getElementById('rp-party').value,status:document.getElementById('rp-status').value,notes:document.getElementById('rp-notes').value}; if(!rec.unit||!rec.desc){toast('Enter unit and description');return;} let d=gd('repairs');if(id){d=d.map(x=>x.id===id?rec:x);}else{d.push(rec);} sd('repairs',d); closeModal('repair-modal'); renderRepairs(); toast('Saved ✅'); }
+function editRepair(id){ const r=gd('repairs').find(x=>x.id===id);if(!r)return; ['id','unit','tenant','desc','cost','party','status','notes'].forEach(k=>{const el=document.getElementById('rp-'+k);if(el)el.value=r[k]||'';}); openModal('repair-modal'); }
+function delRepair(id){ if(!confirm('Delete?'))return; sd('repairs',gd('repairs').filter(r=>r.id!==id)); renderRepairs(); toast('Deleted'); }
+
+// ── VACANCIES ──────────────────────────────────
+function renderVacancies(){ const d=gd('vacancies'); document.getElementById('vacancies-tbody').innerHTML=d.length?[...d].sort((a,b)=>String(a.unit).localeCompare(String(b.unit))).map(v=>`<tr><td><strong>Unit ${v.unit}</strong></td><td>${v.date||'-'}</td><td>${v.cond}</td><td><span class="badge ${v.repair==='Yes'?'bg-red':'bg-green'}">${v.repair}</span></td><td>${v.notes||'-'}</td><td><button class="btn btn-outline btn-xs" onclick="editVacancy('${v.id}')">✏️</button> <button class="btn btn-red btn-xs" onclick="delVacancy('${v.id}')">🗑️</button></td></tr>`).join(''):'<tr><td colspan="6"><div class="empty"><div class="empty-icon">🔑</div><p>No vacancies recorded.</p></div></td></tr>'; }
+function saveVacancy(){ const id=document.getElementById('vac-id').value; const rec={id:id||uid(),unit:document.getElementById('vac-unit').value,date:document.getElementById('vac-date').value,cond:document.getElementById('vac-cond').value,repair:document.getElementById('vac-repair').value,notes:document.getElementById('vac-notes').value}; if(!rec.unit){toast('Enter unit number');return;} let d=gd('vacancies');if(id){d=d.map(x=>x.id===id?rec:x);}else{d.push(rec);} sd('vacancies',d); closeModal('vacancy-modal'); renderVacancies(); toast('Saved ✅'); }
+function editVacancy(id){ const v=gd('vacancies').find(x=>x.id===id);if(!v)return; ['id','unit','date','cond','repair','notes'].forEach(k=>{const el=document.getElementById('vac-'+k);if(el)el.value=v[k]||'';}); openModal('vacancy-modal'); }
+function delVacancy(id){ if(!confirm('Delete?'))return; sd('vacancies',gd('vacancies').filter(v=>v.id!==id)); renderVacancies(); toast('Deleted'); }
+
+// ── NOTES ──────────────────────────────────────
+function renderNotes(){ const d=gd('notes'); document.getElementById('notes-grid').innerHTML=d.length?[...d].reverse().map(n=>`<div class="note-card"><div class="note-date">${n.date}</div><div class="note-text">${n.text}</div><div class="note-actions"><button class="btn btn-outline btn-xs" onclick="editNote('${n.id}')">✏️ Edit</button><button class="btn btn-red btn-xs" onclick="delNote('${n.id}')">🗑️</button></div></div>`).join(''):'<div class="empty"><div class="empty-icon">📝</div><p>No notes yet.</p></div>'; }
+function saveNote(){ const id=document.getElementById('note-id').value; const text=document.getElementById('note-text').value.trim(); if(!text){toast('Write something first');return;} const rec={id:id||uid(),text,date:nowDate()}; let d=gd('notes');if(id){d=d.map(x=>x.id===id?rec:x);}else{d.unshift(rec);} sd('notes',d); closeModal('note-modal'); renderNotes(); toast('Note saved ✅'); }
+function editNote(id){ const n=gd('notes').find(x=>x.id===id);if(!n)return; document.getElementById('note-id').value=n.id; document.getElementById('note-text').value=n.text; openModal('note-modal'); }
+function delNote(id){ if(!confirm('Delete note?'))return; sd('notes',gd('notes').filter(n=>n.id!==id)); renderNotes(); toast('Deleted'); }
+
+// ── MANAGE PROPERTIES ──────────────────────────
+function renderManage(){ const props=DB.get('properties'); document.getElementById('property-list').innerHTML=props.map(p=>`<div class="prop-list-card"><div><h3>${p.name}</h3><p>📍 ${p.location||''} &nbsp;•&nbsp; ${p.units||'?'} units${p.notes?'&nbsp;•&nbsp;'+p.notes:''}</p></div><div style="display:flex;gap:8px;"><button class="btn btn-outline btn-sm" onclick="editProperty('${p.id}')">✏️</button><button class="btn btn-red btn-sm" onclick="delProperty('${p.id}')">🗑️</button></div></div>`).join(''); }
+function saveProperty(){ const id=document.getElementById('prop-id').value; const rec={id:id||'prop_'+uid(),name:document.getElementById('prop-name').value.trim(),location:document.getElementById('prop-location').value,units:document.getElementById('prop-units').value,theme:id?(DB.get('properties').find(p=>p.id===id)?.theme||'blueribb'):'blueribb',notes:document.getElementById('prop-notes').value}; if(!rec.name){toast('Enter property name');return;} let d=DB.get('properties');if(id){d=d.map(x=>x.id===id?rec:x);}else{d.push(rec);} DB.set('properties',d); closeModal('property-modal'); renderManage(); if(typeof renderPicker==='function'){}; toast('Property saved ✅'); }
+function editProperty(id){ const p=DB.get('properties').find(x=>x.id===id);if(!p)return; ['id','name','location','units','notes'].forEach(k=>{const el=document.getElementById('prop-'+k);if(el)el.value=p[k]||'';}); openModal('property-modal'); }
+function delProperty(id){ if(!confirm('Delete this property?'))return; DB.set('properties',DB.get('properties').filter(p=>p.id!==id)); renderManage(); toast('Deleted'); }
+
+// ── MODAL HELPERS ──────────────────────────────
+function openModal(id){
+  if(id==='payment-modal'||id==='late-modal') populateTenantDDs();
+  const m=document.getElementById(id);
+  m.querySelectorAll('input[type=date]').forEach(el=>{if(!el.value)el.value=today();});
+  m.classList.add('open');
+}
+function closeModal(id){
+  const m=document.getElementById(id); m.classList.remove('open');
+  m.querySelectorAll('input,textarea').forEach(el=>{if(el.type!=='hidden')el.value='';});
+  m.querySelectorAll('input[type=hidden]').forEach(el=>el.value='');
+}
+
+// ── PDF ─────────────────────────────────────────
+function generatePDF(){
+  const type=document.getElementById('pdf-type').value;
+  const fromD=document.getElementById('pdf-from').value;
+  const toD=document.getElementById('pdf-to').value;
+  const prop=DB.get('properties').find(p=>p.id===activePropId)||{name:'Property'};
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const theme=prop.theme||'blueribb';
+  const hdrColor= theme==='zawadi'?[26,107,107]:[27,58,92];
+  const ftrColor= theme==='zawadi'?[42,148,148]:[200,148,42];
+
+  doc.setFillColor(...hdrColor); doc.rect(0,0,210,32,'F');
+  doc.setTextColor(255,255,255); doc.setFontSize(15); doc.setFont('helvetica','bold');
+  doc.text('✝  BLESSED PROPERTY MANAGER', 14,13);
+  doc.setFontSize(10); doc.setFont('helvetica','normal');
+  doc.text(prop.name, 14,21); doc.text(`Generated: ${nowDate()}`, 14,27);
+
+  let y=40;
+  const filterDate=(arr,f)=>{ if(!fromD&&!toD)return arr; return arr.filter(r=>{ const d=r[f]||''; if(fromD&&d<fromD)return false; if(toD&&d>toD)return false; return true; }); };
+  const addTable=(heads,rows,title)=>{ if(y>240){doc.addPage();y=20;} doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(...hdrColor); doc.text(title,14,y);y+=5; doc.autoTable({startY:y,head:[heads],body:rows,headStyles:{fillColor:hdrColor,textColor:255,fontStyle:'bold',fontSize:8},bodyStyles:{fontSize:8},alternateRowStyles:{fillColor:[253,248,240]},margin:{left:14,right:14}}); y=doc.lastAutoTable.finalY+10; };
+
+  if(type==='full'||type==='tenants') addTable(['Unit','Tenant','Phone','Rent (KES)','Status'],gd('tenants').map(t=>[`Unit ${t.unit}`,t.name,t.phone||'-',fmt(t.rent),t.status]),'👤 Tenant List');
+  if(type==='full'||type==='income'){ const d=filterDate(gd('payments'),'date'); addTable(['Date','Tenant','Unit','Amount (KES)','Method'],d.map(p=>[p.date||'-',p.tenantName,`Unit ${p.unit}`,fmt(p.amount),p.method]),`💰 Rent Payments  |  Total: KES ${fmt(d.reduce((s,p)=>s+Number(p.amount||0),0))}`); }
+  if(type==='full'||type==='expenses'){ const d=filterDate(gd('expenses'),'date'); addTable(['Date','Category','Amount (KES)','Notes'],d.map(e=>[e.date||'-',e.cat,fmt(e.amount),e.notes||'-']),`📋 Expenses  |  Total: KES ${fmt(d.reduce((s,e)=>s+Number(e.amount||0),0))}`); }
+  if(type==='full'||type==='repairs'){ addTable(['Unit','Description','Cost (KES)','Paid By','Status'],gd('repairs').map(r=>[`Unit ${r.unit}`,r.desc,fmt(r.cost),r.party,r.status]),'🛠️ Repairs'); addTable(['Unit','Date Vacated','Condition','Repair Needed'],gd('vacancies').map(v=>[`Unit ${v.unit}`,v.date||'-',v.cond,v.repair]),'🔑 Vacant Units'); }
+  if(type==='full'){ const p=gd('payments'),e=gd('expenses'),pi=p.reduce((s,x)=>s+Number(x.amount||0),0),ei=e.reduce((s,x)=>s+Number(x.amount||0),0); if(y>220){doc.addPage();y=20;} doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(...hdrColor); doc.text('📊 Statement Summary',14,y);y+=7; doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(0,0,0); doc.text(`Rent Collected:  KES ${fmt(pi)}`,20,y);y+=6; doc.text(`Total Expenses:  KES ${fmt(ei)}`,20,y);y+=6; doc.setFont('helvetica','bold'); doc.text(`Net Income:      KES ${fmt(pi-ei)}`,20,y); }
+
+  const pages=doc.getNumberOfPages();
+  for(let i=1;i<=pages;i++){ doc.setPage(i); doc.setFillColor(...ftrColor); doc.rect(0,285,210,12,'F'); doc.setTextColor(255,255,255); doc.setFontSize(7);doc.setFont('helvetica','italic'); doc.text('"The blessing of the Lord brings wealth – Proverbs 10:22"',105,292,{align:'center'}); doc.setFontSize(7); doc.text(`Page ${i} of ${pages}`,196,292,{align:'right'}); }
+  doc.save(`${prop.name.replace(/\s+/g,'_')}_${type}_${today()}.pdf`);
+  closeModal('pdf-modal'); toast('PDF downloaded! ✅');
+}
+function printCurrentPage(){ window.print(); }
+
+// ── EXPORT ─────────────────────────────────────
+function exportAllData(){
+  const props=DB.get('properties');
+  const out={exportDate:nowDate(),properties:{}};
+  props.forEach(p=>{ out.properties[p.name]={info:p,tenants:DB.get(p.id+'_tenants'),payments:DB.get(p.id+'_payments'),expenses:DB.get(p.id+'_expenses'),caretaker:DB.get(p.id+'_caretaker'),repairs:DB.get(p.id+'_repairs'),vacancies:DB.get(p.id+'_vacancies'),notes:DB.get(p.id+'_notes'),late:DB.get(p.id+'_late'),units:DB.get(p.id+'_units')}; });
+  const blob=new Blob([JSON.stringify(out,null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`BlessedPM_Export_${today()}.json`; a.click();
+  toast('Data exported ✅');
+}
+
+// ── TOAST ──────────────────────────────────────
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2800); }
+
+// ── INIT ───────────────────────────────────────
+seedData();
+startScriptures();
+checkAutoLogin();
+</script>
+</body>
+</html>
